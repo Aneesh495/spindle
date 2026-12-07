@@ -15,7 +15,7 @@ verify: build test
 
 clean:
 	dotnet clean Spindle.sln
-	rm -rf bin obj TestResults data wal storage
+	rm -rf bin obj TestResults
 
 bench:
 	dotnet run -c Release --project benchmarks/Spindle.Benchmarks
