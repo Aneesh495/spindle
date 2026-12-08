@@ -32,7 +32,7 @@ class SpindleClient:
                     return None
                 return json.loads(raw)
         except urllib.error.HTTPError as e:
-            raw_err = e.read().decode("utf-8")
+            raw_err = e.read().decode("utf-8", errors="replace")
             raise RuntimeError(f"Spindle API error HTTP {e.code}: {raw_err}") from e
         except urllib.error.URLError as e:
             raise ConnectionError(f"Failed to connect to Spindle kernel at {url}: {e.reason}") from e
