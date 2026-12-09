@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import time
 import urllib.request
+import urllib.parse
 import urllib.error
 from typing import Any, Callable, Dict, List, Optional
 
@@ -55,11 +56,11 @@ class SpindleClient:
 
     def get_status(self, workflow_id: str) -> Dict[str, Any]:
         """Query snapshot and execution status of a workflow instance."""
-        return self._request("GET", f"/api/v1/workflows/{workflow_id}/status")
+        return self._request("GET", f"/api/v1/workflows/{urllib.parse.quote(workflow_id, safe='')}/status")
 
     def get_history(self, workflow_id: str) -> List[Dict[str, Any]]:
         """Fetch complete cryptographic event sourcing journal history."""
-        return self._request("GET", f"/api/v1/workflows/{workflow_id}/history")
+        return self._request("GET", f"/api/v1/workflows/{urllib.parse.quote(workflow_id, safe='')}/history")
 
     def signal_workflow(self, workflow_id: str, signal_name: str, payload: Dict[str, Any]) -> None:
         """Deliver an external signal to a waiting workflow instance."""
@@ -67,7 +68,7 @@ class SpindleClient:
             "SignalName": signal_name,
             "PayloadJson": json.dumps(payload)
         }
-        self._request("POST", f"/api/v1/workflows/{workflow_id}/signal", body)
+        self._request("POST", f"/api/v1/workflows/{urllib.parse.quote(workflow_id, safe='')}/signal", body)
 
     def get_cluster_topology(self) -> Dict[str, Any]:
         """Retrieve SWIM cluster membership table and shard partitioning."""
