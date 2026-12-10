@@ -1,4 +1,4 @@
-.PHONY: all build test clean bench run-cli run-server verify
+.PHONY: all build test clean bench run-cli run-server verify test-fast
 
 all: build test
 
@@ -9,7 +9,7 @@ test:
 	dotnet test Spindle.sln -c Release --verbosity normal
 
 test-fast:
-	dotnet test Spindle.sln -c Debug --no-build
+	dotnet test Spindle.sln -c Debug
 
 verify: build test
 
