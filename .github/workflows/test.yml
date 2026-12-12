@@ -40,3 +40,17 @@ jobs:
               raise SystemExit("No tests executed in the Spindle solution.")
           print(f"Executed {sum(counts)} tests across {len(counts)} results.")
           PY
+
+  browser-workflow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install pinned Playwright
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
+          node node_modules/playwright/cli.js install chromium --with-deps --only-shell
+      - name: Check automatic IDs in the browser
+        run: node --test tests/workflow-browser.test.cjs
