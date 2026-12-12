@@ -33,6 +33,13 @@ const workflows = {
 const state = { instances: [], selectedId: null, scrubIndex: 0 };
 const active = () => state.instances.find(instance => instance.id === state.selectedId);
 
+function nextWorkflowId() {
+    const taken = new Set(state.instances.map(instance => instance.id));
+    let ordinal = state.instances.length + 1;
+    while (taken.has(`workflow-${ordinal}`)) ordinal += 1;
+    return `workflow-${ordinal}`;
+}
+
 function append(instance, type, summary, step = null) {
     instance.events.push({ seq: instance.events.length + 1, ts: new Date().toISOString(), type, summary, step });
 }
@@ -61,12 +68,12 @@ function project(instance, count) {
 
 function init() {
     document.getElementById("btn-generate-id").addEventListener("click", () => {
-        document.getElementById("wf-id-input").value = `workflow-${state.instances.length + 1}`;
+        document.getElementById("wf-id-input").value = nextWorkflowId();
     });
     document.getElementById("btn-start-workflow").addEventListener("click", () => {
         const type = document.getElementById("wf-type-select").value;
         const input = document.getElementById("wf-id-input");
-        const id = input.value.trim() || `workflow-${state.instances.length + 1}`;
+        const id = input.value.trim() || nextWorkflowId();
         const notice = document.getElementById("workflow-notice");
         if (state.instances.some(instance => instance.id === id)) {
             notice.textContent = "That instance ID is already in use.";
