@@ -1,6 +1,8 @@
 """Exercise workflow IDs through the public Python client."""
 
+import io
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 from spindle_client import SpindleClient
@@ -27,3 +29,15 @@ class WorkflowIdTests(unittest.TestCase):
                         }[label]
                         self.assertEqual(request.selector, f"/api/v1/workflows/{encoded}/{expected}")
                         self.assertEqual(request.get_method(), verb)
+
+
+    def test_http_error_releases_response_and_preserves_the_diagnostic(self):
+        response = io.BytesIO(b"upstream unavailable")
+        error = urllib.error.HTTPError(
+            "http://localhost:5000/api/v1/metrics", 503, "Unavailable", {}, response
+        )
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(RuntimeError, "HTTP 503: upstream unavailable") as caught:
+                SpindleClient().get_metrics()
+        self.assertIs(caught.exception.__cause__, error)
+        self.assertTrue(response.closed)
