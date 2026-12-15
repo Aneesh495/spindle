@@ -20,6 +20,9 @@ class WorkflowIdTests(unittest.TestCase):
                     (lambda id_: client.signal_workflow(id_, "finish", {}), "POST", "signal"),
                 ):
                     with self.subTest(label=label, action=expected):
+                        open_url.return_value.__enter__.return_value.read.return_value = (
+                            b"[]" if expected == "history" else b"{}"
+                        )
                         method(label)
                         request = open_url.call_args.args[0]
                         encoded = {
@@ -41,3 +44,20 @@ class WorkflowIdTests(unittest.TestCase):
                 SpindleClient().get_metrics()
         self.assertIs(caught.exception.__cause__, error)
         self.assertTrue(response.closed)
+
+
+class HistoryResponseTests(unittest.TestCase):
+    def test_get_history_rejects_a_success_body_that_is_not_an_event_list(self):
+        client = SpindleClient()
+        for payload in (b'{"error":"wrong endpoint"}', b"", b"null", b"[42]"):
+            with self.subTest(payload=payload), patch("urllib.request.urlopen") as open_url:
+                open_url.return_value.__enter__.return_value.read.return_value = payload
+                with self.assertRaisesRegex(RuntimeError, "workflow history.*array of event objects"):
+                    client.get_history("night run")
+
+    def test_get_history_preserves_empty_and_nonempty_event_lists(self):
+        client = SpindleClient()
+        for payload, expected in ((b"[]", []), (b'[{"sequenceNumber":1}]', [{"sequenceNumber": 1}])):
+            with self.subTest(payload=payload), patch("urllib.request.urlopen") as open_url:
+                open_url.return_value.__enter__.return_value.read.return_value = payload
+                self.assertEqual(client.get_history("night run"), expected)
