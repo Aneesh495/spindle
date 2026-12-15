@@ -61,7 +61,10 @@ class SpindleClient:
 
     def get_history(self, workflow_id: str) -> List[Dict[str, Any]]:
         """Fetch complete cryptographic event sourcing journal history."""
-        return self._request("GET", f"/api/v1/workflows/{urllib.parse.quote(workflow_id, safe='')}/history")
+        history = self._request("GET", f"/api/v1/workflows/{urllib.parse.quote(workflow_id, safe='')}/history")
+        if not isinstance(history, list) or any(not isinstance(event, dict) for event in history):
+            raise RuntimeError("Invalid workflow history: expected an array of event objects")
+        return history
 
     def signal_workflow(self, workflow_id: str, signal_name: str, payload: Dict[str, Any]) -> None:
         """Deliver an external signal to a waiting workflow instance."""
