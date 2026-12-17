@@ -57,7 +57,10 @@ class SpindleClient:
 
     def get_status(self, workflow_id: str) -> Dict[str, Any]:
         """Query snapshot and execution status of a workflow instance."""
-        return self._request("GET", f"/api/v1/workflows/{urllib.parse.quote(workflow_id, safe='')}/status")
+        status = self._request("GET", f"/api/v1/workflows/{urllib.parse.quote(workflow_id, safe='')}/status")
+        if not isinstance(status, dict):
+            raise RuntimeError("Invalid workflow status: expected a JSON object")
+        return status
 
     def get_history(self, workflow_id: str) -> List[Dict[str, Any]]:
         """Fetch complete cryptographic event sourcing journal history."""
