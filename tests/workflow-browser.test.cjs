@@ -37,3 +37,29 @@ test("both generated and implicit IDs skip names already used manually", async (
         await browser.close();
     }
 });
+
+test("failure replay identifies in-flight compensation before the terminal event", async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage();
+        await page.goto(pathToFileURL(resolve(__dirname, "../web/index.html")).href);
+        const title = page.locator("#active-wf-title");
+        const slider = page.getByRole("slider", { name: "Replay through event" });
+        const fault = page.getByRole("button", { name: "Trigger Activity Fault" });
+        await fault.click();
+        assert.match(await title.textContent(), /· Compensated$/);
+        await slider.press("Home");
+        await slider.press("ArrowRight");
+        await slider.press("ArrowRight");
+        assert.match(await title.textContent(), /· Running$/);
+        await slider.press("ArrowRight");
+        assert.match(await title.textContent(), /· Compensating$/);
+        assert.ok(await fault.isDisabled());
+        await slider.press("ArrowRight");
+        assert.match(await title.textContent(), /· Compensating$/);
+        await slider.press("End");
+        assert.match(await title.textContent(), /· Compensated$/);
+    } finally {
+        await browser.close();
+    }
+});
