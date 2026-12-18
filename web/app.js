@@ -55,6 +55,7 @@ function project(instance, count) {
             if (steps[event.step + 1]) steps[event.step + 1].status = "running";
         } else if (event.type === "ActivityFailed") {
             steps[event.step].status = "failed";
+            status = "Compensating";
         } else if (event.type === "ActivityCompensated") {
             steps[event.step].status = "compensated";
         } else if (event.type === "WorkflowExecutionCompleted") {
