@@ -46,6 +46,23 @@ class WorkflowIdTests(unittest.TestCase):
         self.assertTrue(response.closed)
 
 
+class StartResponseTests(unittest.TestCase):
+    def test_start_requires_the_workflow_summary_object(self):
+        client = SpindleClient()
+        for payload in (b"[]", b"", b"null", b"42"):
+            with self.subTest(payload=payload), patch("urllib.request.urlopen") as open_url:
+                open_url.return_value.__enter__.return_value.read.return_value = payload
+                with self.assertRaisesRegex(RuntimeError, "workflow start.*JSON object"):
+                    client.start_workflow("import", "night run")
+
+    def test_start_preserves_the_workflow_summary(self):
+        summary = {"workflowId": "night run", "status": "Running"}
+        with patch.object(SpindleClient, "_request", return_value=summary) as request:
+            result = SpindleClient().start_workflow("import", "night run")
+        self.assertEqual(request.call_args.args[:2], ("POST", "/api/v1/workflows/start"))
+        self.assertIs(result, summary)
+
+
 class StatusResponseTests(unittest.TestCase):
     def test_status_rejects_a_success_body_that_is_not_an_object(self):
         client = SpindleClient()

@@ -53,7 +53,10 @@ class SpindleClient:
             "TenantId": tenant_id,
             "InputJson": json.dumps(input_data or {})
         }
-        return self._request("POST", "/api/v1/workflows/start", body)
+        summary = self._request("POST", "/api/v1/workflows/start", body)
+        if not isinstance(summary, dict):
+            raise RuntimeError("Invalid workflow start response: expected a JSON object")
+        return summary
 
     def get_status(self, workflow_id: str) -> Dict[str, Any]:
         """Query snapshot and execution status of a workflow instance."""
