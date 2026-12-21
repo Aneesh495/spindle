@@ -93,3 +93,22 @@ class HistoryResponseTests(unittest.TestCase):
             with self.subTest(payload=payload), patch("urllib.request.urlopen") as open_url:
                 open_url.return_value.__enter__.return_value.read.return_value = payload
                 self.assertEqual(client.get_history("night run"), expected)
+
+
+class TelemetryResponseTests(unittest.TestCase):
+    def test_metrics_and_topology_require_objects(self):
+        client = SpindleClient()
+        for fetch, endpoint in ((client.get_metrics, "metrics"),
+                                (client.get_cluster_topology, "cluster topology")):
+            for payload in (b"[]", b"", b"null", b"42"):
+                with self.subTest(endpoint=endpoint, payload=payload), patch("urllib.request.urlopen") as open_url:
+                    open_url.return_value.__enter__.return_value.read.return_value = payload
+                    with self.assertRaisesRegex(RuntimeError, endpoint + ".*JSON object"):
+                        fetch()
+
+    def test_metrics_and_topology_accept_objects(self):
+        with patch("urllib.request.urlopen") as open_url:
+            open_url.return_value.__enter__.return_value.read.return_value = b'{"sample":1}'
+            client = SpindleClient()
+            self.assertEqual(client.get_metrics(), {"sample": 1})
+            self.assertEqual(client.get_cluster_topology(), {"sample": 1})
