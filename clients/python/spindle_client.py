@@ -82,11 +82,17 @@ class SpindleClient:
 
     def get_cluster_topology(self) -> Dict[str, Any]:
         """Retrieve SWIM cluster membership table and shard partitioning."""
-        return self._request("GET", "/api/v1/cluster/topology")
+        topology = self._request("GET", "/api/v1/cluster/topology")
+        if not isinstance(topology, dict):
+            raise RuntimeError("Invalid cluster topology response: expected a JSON object")
+        return topology
 
     def get_metrics(self) -> Dict[str, Any]:
         """Retrieve telemetry and runtime engine statistics."""
-        return self._request("GET", "/api/v1/metrics")
+        metrics = self._request("GET", "/api/v1/metrics")
+        if not isinstance(metrics, dict):
+            raise RuntimeError("Invalid metrics response: expected a JSON object")
+        return metrics
 
 
 class ActivityWorker:
