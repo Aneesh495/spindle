@@ -46,6 +46,20 @@ class WorkflowIdTests(unittest.TestCase):
         self.assertTrue(response.closed)
 
 
+class ResponseDecodingTests(unittest.TestCase):
+    def test_malformed_payload_is_reported_as_a_spindle_api_error(self):
+        client = SpindleClient()
+        with patch("urllib.request.urlopen") as open_url:
+            response = open_url.return_value.__enter__.return_value
+            for payload in (b"{", b"\xff"):
+                with self.subTest(payload=payload):
+                    response.read.return_value = payload
+                    with self.assertRaisesRegex(RuntimeError, "Invalid Spindle JSON response"):
+                        client.get_metrics()
+            response.read.return_value = b'{"ok":true}'
+            self.assertEqual(client.get_metrics(), {"ok": True})
+
+
 class StartResponseTests(unittest.TestCase):
     def test_start_requires_the_workflow_summary_object(self):
         client = SpindleClient()

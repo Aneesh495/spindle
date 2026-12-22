@@ -38,6 +38,8 @@ class SpindleClient:
             raise RuntimeError(f"Spindle API error HTTP {e.code}: {raw_err}") from e
         except urllib.error.URLError as e:
             raise ConnectionError(f"Failed to connect to Spindle kernel at {url}: {e.reason}") from e
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            raise RuntimeError(f"Invalid Spindle JSON response for {method} {path}") from e
 
     def start_workflow(
         self,
