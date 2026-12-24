@@ -126,3 +126,15 @@ class TelemetryResponseTests(unittest.TestCase):
             client = SpindleClient()
             self.assertEqual(client.get_metrics(), {"sample": 1})
             self.assertEqual(client.get_cluster_topology(), {"sample": 1})
+
+
+class DeadlineTests(unittest.TestCase):
+    def test_read_timeout_is_a_connection_error_with_original_cause(self):
+        error = TimeoutError("socket read deadline")
+        with patch("urllib.request.urlopen") as open_url:
+            response = open_url.return_value.__enter__.return_value
+            response.read.side_effect = error
+            with self.assertRaisesRegex(ConnectionError, "timed out.*socket read deadline") as caught:
+                SpindleClient().get_metrics()
+        self.assertIs(caught.exception.__cause__, error)
+        open_url.return_value.__exit__.assert_called_once()
