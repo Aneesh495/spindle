@@ -5,11 +5,22 @@ High-performance asynchronous activity worker client for the Spindle durable exe
 
 from __future__ import annotations
 import json
+import math
 import time
 import urllib.request
 import urllib.parse
 import urllib.error
 from typing import Any, Callable, Dict, List, Optional
+
+def _reject_constant(value: str) -> None:
+    raise ValueError(f"Non-finite JSON number: {value}")
+
+
+def _finite_float(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("JSON number exceeds finite float range")
+    return number
 
 
 class SpindleClient:
@@ -22,7 +33,7 @@ class SpindleClient:
     def _request(self, method: str, path: str, data: Optional[Dict[str, Any]] = None) -> Any:
         url = f"{self.endpoint}{path}"
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
-        payload = json.dumps(data).encode("utf-8") if data is not None else None
+        payload = json.dumps(data, allow_nan=False).encode("utf-8") if data is not None else None
 
         req = urllib.request.Request(url, data=payload, headers=headers, method=method)
         try:
@@ -31,7 +42,7 @@ class SpindleClient:
                 raw = resp.read().decode("utf-8")
                 if not raw:
                     return None
-                return json.loads(raw)
+                return json.loads(raw, parse_constant=_reject_constant, parse_float=_finite_float)
         except urllib.error.HTTPError as e:
             with e:
                 raw_err = e.read().decode("utf-8", errors="replace")
@@ -40,7 +51,7 @@ class SpindleClient:
             raise ConnectionError(f"Failed to connect to Spindle kernel at {url}: {e.reason}") from e
         except TimeoutError as e:
             raise ConnectionError(f"Spindle request timed out at {url}: {e}") from e
-        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        except ValueError as e:
             raise RuntimeError(f"Invalid Spindle JSON response for {method} {path}") from e
 
     def start_workflow(
@@ -55,7 +66,7 @@ class SpindleClient:
             "WorkflowType": workflow_type,
             "WorkflowId": workflow_id,
             "TenantId": tenant_id,
-            "InputJson": json.dumps(input_data or {})
+            "InputJson": json.dumps(input_data or {}, allow_nan=False)
         }
         summary = self._request("POST", "/api/v1/workflows/start", body)
         if not isinstance(summary, dict):
@@ -80,7 +91,7 @@ class SpindleClient:
         """Deliver an external signal to a waiting workflow instance."""
         body = {
             "SignalName": signal_name,
-            "PayloadJson": json.dumps(payload)
+            "PayloadJson": json.dumps(payload, allow_nan=False)
         }
         self._request("POST", f"/api/v1/workflows/{urllib.parse.quote(workflow_id, safe='')}/signal", body)
 

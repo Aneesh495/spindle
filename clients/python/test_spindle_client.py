@@ -138,3 +138,25 @@ class DeadlineTests(unittest.TestCase):
                 SpindleClient().get_metrics()
         self.assertIs(caught.exception.__cause__, error)
         open_url.return_value.__exit__.assert_called_once()
+
+class JsonNumberContractTests(unittest.TestCase):
+    def test_unrepresentable_workflow_payload_rejected_before_send(self):
+        client = SpindleClient()
+        for value in (float("nan"),float("inf"),float("-inf")):
+            for call in (lambda:client.start_workflow("import","w",input_data={"x":value}),
+                         lambda:client.signal_workflow("w","done",{"nested":[value]})):
+                with self.subTest(value=value), patch("urllib.request.urlopen") as request:
+                    request.return_value.__enter__.return_value.read.return_value = b"{}"
+                    with self.assertRaises(ValueError):
+                        call()
+                    request.assert_not_called()
+
+    def test_nonfinite_response_numbers_fail_instead_of_leaking_into_metrics(self):
+        with patch("urllib.request.urlopen") as request:
+            response=request.return_value.__enter__.return_value
+            for raw in (b'{"value":NaN}',b'{"value":Infinity}',b'{"value":-Infinity}',b'{"value":1e999}'):
+                response.read.return_value=raw
+                with self.assertRaisesRegex(RuntimeError,"Invalid Spindle JSON response"):
+                    SpindleClient().get_metrics()
+            response.read.return_value=b'{"value":1.25,"count":9007199254740993}'
+            self.assertEqual(SpindleClient().get_metrics(),{"value":1.25,"count":9007199254740993})
