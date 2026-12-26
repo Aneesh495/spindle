@@ -59,14 +59,14 @@ module Domain =
         member this.Next() = SequenceNumber (this.Value + 1L)
         override this.ToString() = string this.Value
 
-    /// Deterministic virtual or physical timestamp in ticks (100-nanosecond intervals since Unix epoch).
+    /// Deterministic virtual or physical timestamp in UTC DateTimeOffset ticks (100-nanosecond intervals since 0001-01-01).
     [<Struct>]
     type Timestamp =
         | Timestamp of int64
         member this.Ticks = match this with Timestamp t -> t
         member this.ToDateTimeOffset() = DateTimeOffset(this.Ticks, TimeSpan.Zero)
         static member FromDateTimeOffset(dto: DateTimeOffset) = Timestamp dto.UtcTicks
-        static member FromUnixTimeMilliseconds(ms: int64) = Timestamp (DateTimeOffset.UnixEpoch.UtcTicks + ms * 10000L)
+        static member FromUnixTimeMilliseconds(ms: int64) = Timestamp (DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcTicks)
         static member Zero = Timestamp 0L
         member this.AddMilliseconds(ms: int64) = Timestamp (this.Ticks + ms * 10000L)
         member this.AddSeconds(sec: int64) = Timestamp (this.Ticks + sec * 10000000L)
