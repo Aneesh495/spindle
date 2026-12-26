@@ -30,6 +30,13 @@ module DomainTests =
         Assert.Equal(now, roundTripped)
 
     [<Fact>]
+    let ``Unix millisecond conversion rejects values outside the timestamp domain`` () =
+        Assert.Equal(DateTimeOffset.MinValue, Timestamp.FromUnixTimeMilliseconds(-62135596800000L).ToDateTimeOffset())
+        Assert.Equal(DateTimeOffset.UnixEpoch, Timestamp.FromUnixTimeMilliseconds(0L).ToDateTimeOffset())
+        for ms in [ Int64.MinValue; -62135596800001L; 253402300800000L; Int64.MaxValue ] do
+            Assert.Throws<ArgumentOutOfRangeException>(fun () -> Timestamp.FromUnixTimeMilliseconds(ms) |> ignore) |> ignore
+
+    [<Fact>]
     let ``Timestamp addition preserves nanosecond tick resolution`` () =
         let baseTs = Timestamp.FromUnixTimeMilliseconds(1000L)
         let advanced = baseTs.AddMilliseconds(500L)
