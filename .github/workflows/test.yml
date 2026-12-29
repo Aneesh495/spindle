@@ -43,6 +43,14 @@ jobs:
           if not counts or sum(counts) <= 0:
               raise SystemExit("No tests executed in the Spindle solution.")
           print(f"Executed {sum(counts)} tests across {len(counts)} results.")
+          replay = [
+              result for report in results.glob("*.trx")
+              for result in ElementTree.parse(report).iterfind(".//{*}UnitTestResult")
+              if "Replay validator compares semantic fields" in result.get("testName", "")
+          ]
+          if len(replay) != 1 or replay[0].get("outcome") != "Passed":
+              raise SystemExit("Semantic replay regression did not execute successfully.")
+          print("Semantic replay regression: 5 matching and 8 changed-field controls passed.")
           PY
 
   browser-workflow:

@@ -146,6 +146,47 @@ module DeterminismTests =
             Assert.Equal(1, report.StepIndex)
         | Ok () -> Assert.Fail("Validator should flag divergent activity type")
 
+    [<Fact>]
+    let ``Replay validator compares semantic fields without echoing payloads`` () =
+        let wfId = WorkflowId "synthetic-replay"
+        let runId = RunId (Guid.Parse("11111111-2222-3333-4444-555555555555"))
+        let activity = ActivityId "sample-activity"
+        let timer = TimerId "sample-timer"
+        let options = ActivityOptions.Create("offline", Duration.FromSeconds 5L)
+        let headers = HeaderMap.ofSeq [ "example", "fixture-private-value" ]
+        let activityCommand = WorkflowCommand.ScheduleActivity(activity, "Sample", [| 1uy; 2uy |], options, headers)
+        let timerCommand = WorkflowCommand.StartTimer(timer, Duration.FromSeconds 5L, Timestamp 100L)
+        let failure = FailureInfo.Create("Example", "sample failure")
+        let mismatches = [
+            activityCommand, WorkflowEvent.ActivityTaskScheduled(activity, "Sample", [| 1uy; 3uy |], options, headers), "ActivityInput"
+            activityCommand, WorkflowEvent.ActivityTaskScheduled(activity, "Sample", [| 1uy; 2uy |], { options with StartToCloseTimeout = Duration.FromSeconds 6L }, headers), "ActivityOptions"
+            activityCommand, WorkflowEvent.ActivityTaskScheduled(activity, "Sample", [| 1uy; 2uy |], options, HeaderMap.empty), "ActivityHeaders"
+            timerCommand, WorkflowEvent.TimerStarted(timer, Duration.FromSeconds 6L, Timestamp 100L), "TimerDuration"
+            timerCommand, WorkflowEvent.TimerStarted(timer, Duration.FromSeconds 5L, Timestamp 101L), "TimerFireAt"
+            WorkflowCommand.CompleteWorkflow [| 42uy |], WorkflowEvent.WorkflowExecutionCompleted [| 43uy |], "WorkflowResult"
+            WorkflowCommand.FailWorkflow failure, WorkflowEvent.WorkflowExecutionFailed { failure with NonRetryable = true }, "WorkflowFailure"
+            WorkflowCommand.CancelWorkflow "example", WorkflowEvent.WorkflowExecutionCancelled "other", "CancelReason"
+        ]
+        let matches = [
+            activityCommand, WorkflowEvent.ActivityTaskScheduled(activity, "Sample", [| 1uy; 2uy |], options, headers)
+            timerCommand, WorkflowEvent.TimerStarted(timer, Duration.FromSeconds 5L, Timestamp 100L)
+            WorkflowCommand.CompleteWorkflow [| 42uy |], WorkflowEvent.WorkflowExecutionCompleted [| 42uy |]
+            WorkflowCommand.FailWorkflow failure, WorkflowEvent.WorkflowExecutionFailed failure
+            WorkflowCommand.CancelWorkflow "example", WorkflowEvent.WorkflowExecutionCancelled "example"
+        ]
+        for command, event in matches do
+            Assert.True(Validator.validateStep wfId runId 9 command event |> Result.isOk)
+        let mutable rejected = 0
+        for command, event, field in mismatches do
+            match Validator.validateStep wfId runId 9 command event with
+            | Error report ->
+                Assert.Equal(9, report.StepIndex)
+                Assert.Contains(field, report.Details)
+                Assert.DoesNotContain("fixture-private-value", report.ToString())
+                rejected <- rejected + 1
+            | Ok () -> ()
+        Assert.Equal(mismatches.Length, rejected)
+
 module StateMachineTests =
 
     [<Fact>]
