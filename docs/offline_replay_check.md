@@ -38,3 +38,18 @@ synthetic constants internal to the comparator. The format is intentionally
 not an import format for production journal records. It does not verify
 hash chains, reconstruct a workflow, schedule actions, establish end-to-end
 replay determinism, or claim that the records are an actual history.
+
+## Detached source capsule
+
+```sh
+python3 tools/package_replay_check.py --output /tmp/spindle-replay-check.tar.gz
+make replay-check-source-test
+```
+
+The capsule includes the explicit source project closure, documentation, and
+process tests; no compiled output, credentials, stored histories, or deployment
+configuration. Its normalized archive metadata and SHA-256 manifest are
+reproducible after relocation. Acceptance rebuilds the actual F# entrypoint in a
+fresh directory, reruns process checks, and compares the example output. The
+pinned project dependency is restored normally; this is source reproducibility,
+not a claim of offline dependency restore or bit-identical native binaries.
