@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "kind": "activity",
+      "input": 7,
+      "timeoutTicks": 1234,
+      "header": true
+    },
+    {
+      "kind": "timer",
+      "durationTicks": 11,
+      "fireAtTicks": 22
+    },
+    {
+      "kind": "timerCancel"
+    },
+    {
+      "kind": "complete",
+      "result": 42
+    },
+    {
+      "kind": "failed",
+      "nonRetryable": false
+    },
+    {
+      "kind": "cancelled",
+      "alternate": false
+    }
+  ],
+  "records": [
+    {
+      "kind": "activity",
+      "input": 7,
+      "timeoutTicks": 1234,
+      "header": true,
+      "sequence": 1
+    },
+    {
+      "kind": "timer",
+      "durationTicks": 11,
+      "fireAtTicks": 22,
+      "sequence": 4
+    },
+    {
+      "kind": "timerCancel",
+      "sequence": 7
+    },
+    {
+      "kind": "complete",
+      "result": 42,
+      "sequence": 10
+    },
+    {
+      "kind": "failed",
+      "nonRetryable": false,
+      "sequence": 13
+    },
+    {
+      "kind": "cancelled",
+      "alternate": false,
+      "sequence": 16
+    }
+  ]
+}

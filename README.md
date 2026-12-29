@@ -157,6 +157,7 @@ Benchmarked on Apple Silicon (M-series, ARM64) under .NET 9.0 Release optimizati
 
 * [System Architecture & Topography](docs/architecture.md)
 * [Deterministic Replay & Event Sourcing](docs/deterministic_replay.md)
+* [Offline synthetic transcript comparator](docs/offline_replay_check.md) (bounded comparison-only F# command)
 * [Hierarchical Timing Wheel Mechanics](docs/timing_wheel.md)
 * [Distributed Sagas & LIFO Compensation](docs/saga_compensation.md)
 * [Zero-Defect Bug Ledger](docs/bug_ledger.md)
