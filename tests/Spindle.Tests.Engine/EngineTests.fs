@@ -187,6 +187,44 @@ module DeterminismTests =
             | Ok () -> ()
         Assert.Equal(mismatches.Length, rejected)
 
+    [<Fact>]
+    let ``Offline transcript reports first divergent row and missing observations`` () =
+        let wfId = WorkflowId "projected-synthetic"
+        let runId = RunId (Guid.Parse("11111111-2222-3333-4444-555555555555"))
+        let timer = TimerId "example-timer"
+        let first = WorkflowCommand.StartTimer(timer, Duration.FromSeconds 5L, Timestamp 100L)
+        let second = WorkflowCommand.CancelTimer timer
+        let third = WorkflowCommand.CompleteWorkflow [| 7uy |]
+        let record n event = JournalRecord.Create(SequenceNumber n, Timestamp n, event, 0u)
+        let r1 = record 1L (WorkflowEvent.TimerStarted(timer, Duration.FromSeconds 5L, Timestamp 100L))
+        let r2 = record 5L (WorkflowEvent.TimerCancelled timer)
+        let r3 = record 10L (WorkflowEvent.WorkflowExecutionCompleted [| 7uy |])
+        let commands = [first; second; third]
+        let records = [r1; r2; r3]
+        let validate = Validator.validateTranscript wfId runId
+        Assert.Equal(Ok 3, validate commands records)
+        Assert.Equal(Ok 0, validate [] [])
+        let expectError (step: int) (details: string) (result: Result<int, DivergenceReport>) =
+            match result with
+            | Error report ->
+                Assert.Equal(step, report.StepIndex)
+                Assert.Contains(details, report.Details)
+            | Ok count -> Assert.Fail(sprintf "Expected divergence, got %d matching comparisons" count)
+        expectError 3 "WorkflowResult" (validate commands [r1; r2; { r3 with Event = WorkflowEvent.WorkflowExecutionCompleted [| 8uy |] }])
+        expectError 2 "sequence" (validate commands [r1; { r2 with SequenceNumber = SequenceNumber 1L }; r3])
+        expectError 1 "sequence" (validate commands [{ r1 with SequenceNumber = SequenceNumber.Zero }; r2; r3])
+        expectError 2 "no recorded event" (validate commands [r1])
+        expectError 2 "no corresponding command" (validate [first] records)
+        expectError 1 "variant" (validate [third] [r1])
+        // A long comparison-only transcript, with literal per-row positions.
+        // Sequence gaps are valid because this is an explicit projection.
+        let count = 4096
+        let manyCommands = List.init count (fun i -> WorkflowCommand.CancelTimer(TimerId (string i)))
+        let manyRecords = List.init count (fun i -> record (int64 (i * 3 + 1)) (WorkflowEvent.TimerCancelled(TimerId (string i))))
+        Assert.Equal(Ok count, validate manyCommands manyRecords)
+        let altered = manyRecords |> List.mapi (fun i row -> if i = 2047 then { row with Event = WorkflowEvent.TimerCancelled(TimerId "other") } else row)
+        expectError 2048 "TimerId" (validate manyCommands altered)
+
 module StateMachineTests =
 
     [<Fact>]

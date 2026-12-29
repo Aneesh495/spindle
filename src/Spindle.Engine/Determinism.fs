@@ -114,3 +114,42 @@ module Determinism =
                 // Report variant names, not complete payload/header contents.
                 failWith "Mismatched command and event variant types during deterministic replay"
                          eventCase.Name commandName
+
+        /// Compare an explicit, ordered projection of command-bearing journal
+        /// records. Gaps in journal sequence are allowed; duplicate or reversed
+        /// record positions and missing/extra observations are not.
+        /// This is a comparison-only diagnostic, not a workflow executor.
+        let validateTranscript
+            (wfId: WorkflowId)
+            (runId: RunId)
+            (commands: WorkflowCommand list)
+            (records: JournalRecord list)
+            : Result<int, DivergenceReport> =
+            let fail step expected actual details =
+                Error {
+                    WorkflowId = wfId
+                    RunId = runId
+                    StepIndex = step
+                    ExpectedEvent = expected
+                    ActualCommand = actual
+                    Details = details
+                }
+            let eventName (event: WorkflowEvent) =
+                let (eventCase, _) = Microsoft.FSharp.Reflection.FSharpValue.GetUnionFields(event, typeof<WorkflowEvent>)
+                eventCase.Name
+            let rec loop (step: int) (previous: int64) (remainingCommands: WorkflowCommand list) (remainingRecords: JournalRecord list) =
+                match remainingCommands, remainingRecords with
+                | [], [] -> Ok (step - 1)
+                | command :: _, [] ->
+                    fail step "MissingRecord" (WorkflowCommand.commandType command) "Command has no recorded event"
+                | [], record :: _ ->
+                    fail step (eventName record.Event) "MissingCommand" "Recorded event has no corresponding command"
+                | command :: commandsTail, record :: recordsTail ->
+                    if record.SequenceNumber.Value <= previous then
+                        fail step (eventName record.Event) (WorkflowCommand.commandType command)
+                             "Journal sequence does not strictly increase"
+                    else
+                        match validateStep wfId runId step command record.Event with
+                        | Error divergence -> Error divergence
+                        | Ok () -> loop (step + 1) record.SequenceNumber.Value commandsTail recordsTail
+            loop 1 0L commands records

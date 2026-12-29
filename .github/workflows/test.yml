@@ -51,6 +51,14 @@ jobs:
           if len(replay) != 1 or replay[0].get("outcome") != "Passed":
               raise SystemExit("Semantic replay regression did not execute successfully.")
           print("Semantic replay regression: 5 matching and 8 changed-field controls passed.")
+          transcript = [
+              result for report in results.glob("*.trx")
+              for result in ElementTree.parse(report).iterfind(".//{*}UnitTestResult")
+              if "Offline transcript reports first divergent row" in result.get("testName", "")
+          ]
+          if len(transcript) != 1 or transcript[0].get("outcome") != "Passed":
+              raise SystemExit("Offline transcript acceptance did not execute successfully.")
+          print("Offline transcript: 4096 ordered observations, first mismatch and missing/extra controls passed.")
           PY
 
   browser-workflow:
