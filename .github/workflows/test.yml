@@ -27,6 +27,8 @@ jobs:
           dotnet-quality: ga
       - name: Run the standalone synthetic replay process acceptance
         run: make replay-check-test
+      - name: Verify reproducible detached synthetic replay source
+        run: make replay-check-source-test
       - name: Run the solution test suite
         run: dotnet test Spindle.sln -c Release --logger trx --results-directory "$RUNNER_TEMP/spindle-tests"
       - name: Verify tests actually executed

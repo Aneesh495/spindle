@@ -1,4 +1,4 @@
-.PHONY: all build test clean bench run-cli run-server verify test-fast replay-check-test
+.PHONY: all build test clean bench run-cli run-server verify test-fast replay-check-test replay-check-source-test
 
 all: build test
 
@@ -35,3 +35,6 @@ worker:
 replay-check-test:
 	dotnet build src/Spindle.ReplayCheck/Spindle.ReplayCheck.fsproj -c Release
 	python3 tests/test_replay_check.py src/Spindle.ReplayCheck/bin/Release/net9.0/Spindle.ReplayCheck.dll
+
+replay-check-source-test:
+	python3 tools/package_replay_check.py --acceptance
