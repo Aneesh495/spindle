@@ -1,11 +1,11 @@
-.PHONY: all build test clean bench run-cli run-server verify test-fast
+.PHONY: all build test clean bench run-cli run-server verify test-fast replay-check-test
 
 all: build test
 
 build:
 	dotnet build Spindle.sln -c Release
 
-test:
+test: replay-check-test
 	dotnet test Spindle.sln -c Release --verbosity normal
 
 test-fast:
@@ -31,3 +31,7 @@ demo:
 
 worker:
 	python3 clients/python/example_worker.py
+
+replay-check-test:
+	dotnet build src/Spindle.ReplayCheck/Spindle.ReplayCheck.fsproj -c Release
+	python3 tests/test_replay_check.py src/Spindle.ReplayCheck/bin/Release/net9.0/Spindle.ReplayCheck.dll
