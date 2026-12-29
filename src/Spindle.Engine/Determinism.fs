@@ -53,9 +53,13 @@ module Determinism =
                     Details = details
                 }
 
+            let commandName = WorkflowCommand.commandType command
+            let (eventCase, _) = Microsoft.FSharp.Reflection.FSharpValue.GetUnionFields(recordedEvent, typeof<WorkflowEvent>)
+            let mismatch field = failWith (field + " mismatch") eventCase.Name commandName
+
             match command, recordedEvent with
-            | WorkflowCommand.ScheduleActivity(actId, actType, _, _, _),
-              WorkflowEvent.ActivityTaskScheduled(histActId, histActType, _, _, _) ->
+            | WorkflowCommand.ScheduleActivity(actId, actType, input, options, headers),
+              WorkflowEvent.ActivityTaskScheduled(histActId, histActType, histInput, histOptions, histHeaders) ->
                 if actId <> histActId then
                     failWith (sprintf "ActivityId mismatch: workflow generated '%s', history recorded '%s'" actId.Value histActId.Value)
                              (sprintf "ActivityTaskScheduled(%s)" histActId.Value)
@@ -64,15 +68,20 @@ module Determinism =
                     failWith (sprintf "ActivityType mismatch for activity '%s': workflow invoked '%s', history recorded '%s'" actId.Value actType histActType)
                              (sprintf "ActivityTaskScheduled(%s, %s)" histActId.Value histActType)
                              (sprintf "ScheduleActivity(%s, %s)" actId.Value actType)
+                elif input <> histInput then mismatch "ActivityInput"
+                elif options <> histOptions then mismatch "ActivityOptions"
+                elif headers <> histHeaders then mismatch "ActivityHeaders"
                 else
                     Ok ()
 
-            | WorkflowCommand.StartTimer(tId, _, _),
-              WorkflowEvent.TimerStarted(histTId, _, _) ->
+            | WorkflowCommand.StartTimer(tId, duration, fireAt),
+              WorkflowEvent.TimerStarted(histTId, histDuration, histFireAt) ->
                 if tId <> histTId then
                     failWith (sprintf "TimerId mismatch: workflow started '%s', history recorded '%s'" tId.Value histTId.Value)
                              (sprintf "TimerStarted(%s)" histTId.Value)
                              (sprintf "StartTimer(%s)" tId.Value)
+                elif duration <> histDuration then mismatch "TimerDuration"
+                elif fireAt <> histFireAt then mismatch "TimerFireAt"
                 else
                     Ok ()
 
@@ -85,19 +94,23 @@ module Determinism =
                 else
                     Ok ()
 
-            | WorkflowCommand.CompleteWorkflow _,
-              WorkflowEvent.WorkflowExecutionCompleted _ ->
-                Ok ()
+            | WorkflowCommand.CompleteWorkflow result,
+              WorkflowEvent.WorkflowExecutionCompleted histResult ->
+                if result = histResult then Ok () else mismatch "WorkflowResult"
 
-            | WorkflowCommand.FailWorkflow _,
-              WorkflowEvent.WorkflowExecutionFailed _ ->
-                Ok ()
+            | WorkflowCommand.FailWorkflow failure,
+              WorkflowEvent.WorkflowExecutionFailed histFailure ->
+                // Stack traces are diagnostic data, not deterministic semantics.
+                if failure.ErrorType = histFailure.ErrorType
+                   && failure.Message = histFailure.Message
+                   && failure.NonRetryable = histFailure.NonRetryable then Ok ()
+                else mismatch "WorkflowFailure"
 
-            | WorkflowCommand.CancelWorkflow _,
-              WorkflowEvent.WorkflowExecutionCancelled _ ->
-                Ok ()
+            | WorkflowCommand.CancelWorkflow reason,
+              WorkflowEvent.WorkflowExecutionCancelled histReason ->
+                if reason = histReason then Ok () else mismatch "CancelReason"
 
-            | cmd, evt ->
+            | _ ->
+                // Report variant names, not complete payload/header contents.
                 failWith "Mismatched command and event variant types during deterministic replay"
-                         (sprintf "%A" evt)
-                         (sprintf "%A" cmd)
+                         eventCase.Name commandName
