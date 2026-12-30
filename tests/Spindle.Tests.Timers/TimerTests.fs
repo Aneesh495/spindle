@@ -158,3 +158,33 @@ module DurableTimerQueueTests =
         queue.Advance(int64 (count * 10 + 50)) |> ignore
         Assert.Equal(count, firedCounter)
         Assert.Equal(0, queue.ActiveCount)
+
+
+module VirtualClockBoundaryTests =
+
+    [<Fact>]
+    let ``VirtualClock rejects negative elapsed time without changing its state`` () =
+        let clock = VirtualClock(Timestamp 100000000L)
+        let initial = clock.Now
+        Assert.Throws<ArgumentException>(fun () -> clock.AdvanceMilliseconds(-1L) |> ignore) |> ignore
+        Assert.Equal(initial, clock.Now)
+        Assert.Throws<ArgumentException>(fun () -> clock.AdvanceSeconds(-1L) |> ignore) |> ignore
+        Assert.Equal(initial, clock.Now)
+        Assert.Equal(initial, clock.AdvanceMilliseconds(0L))
+        Assert.Equal(initial, clock.AdvanceSeconds(0L))
+
+    [<Fact>]
+    let ``VirtualClock rejects overflow in conversion and addition atomically`` () =
+        let clock = VirtualClock(Timestamp 0L)
+        Assert.Throws<OverflowException>(fun () -> clock.AdvanceMilliseconds(Int64.MaxValue) |> ignore) |> ignore
+        Assert.Equal(Timestamp 0L, clock.Now)
+        Assert.Throws<OverflowException>(fun () -> clock.AdvanceSeconds(Int64.MaxValue) |> ignore) |> ignore
+        Assert.Equal(Timestamp 0L, clock.Now)
+        let millis = VirtualClock(Timestamp (Int64.MaxValue - 10000L))
+        Assert.Equal(Timestamp Int64.MaxValue, millis.AdvanceMilliseconds(1L))
+        Assert.Throws<OverflowException>(fun () -> millis.AdvanceMilliseconds(1L) |> ignore) |> ignore
+        Assert.Equal(Timestamp Int64.MaxValue, millis.Now)
+        let seconds = VirtualClock(Timestamp (Int64.MaxValue - 10000000L))
+        Assert.Equal(Timestamp Int64.MaxValue, seconds.AdvanceSeconds(1L))
+        Assert.Throws<OverflowException>(fun () -> seconds.AdvanceSeconds(1L) |> ignore) |> ignore
+        Assert.Equal(Timestamp Int64.MaxValue, seconds.Now)
