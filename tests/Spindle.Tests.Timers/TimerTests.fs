@@ -188,3 +188,72 @@ module VirtualClockBoundaryTests =
         Assert.Equal(Timestamp Int64.MaxValue, seconds.AdvanceSeconds(1L))
         Assert.Throws<OverflowException>(fun () -> seconds.AdvanceSeconds(1L) |> ignore) |> ignore
         Assert.Equal(Timestamp Int64.MaxValue, seconds.Now)
+
+type AdvanceGapTests(output: Xunit.Abstractions.ITestOutputHelper) =
+
+    [<Fact>]
+    member _.``Empty tail advancement matches literal ticks and measures work`` () =
+        let makeWheel start (deadlines: (int64 * bool) list) =
+            let wheel = HierarchicalWheel(start)
+            for (i, (deadline, cancelled)) in List.indexed deadlines do
+                let entry = TimerEntry.Create(TimerId (sprintf "timer-%d" i), WorkflowId "wf", RunId Guid.Empty,
+                                              start, deadline, fun () -> ())
+                let token = wheel.Schedule(entry)
+                if cancelled then token.Cancel() |> ignore
+            wheel
+
+        let literalAdvance (wheel: HierarchicalWheel) (start: int64) (target: int64) =
+            let expired = ResizeArray<TimerEntry>()
+            for _ in start .. target do
+                expired.AddRange(wheel.Tick())
+            List.ofSeq expired
+
+        let sample start target deadlines literal =
+            let wheel = makeWheel start deadlines
+            let beforeBytes = GC.GetAllocatedBytesForCurrentThread()
+            let beforeTime = System.Diagnostics.Stopwatch.GetTimestamp()
+            let expired = if literal then literalAdvance wheel start target else wheel.AdvanceTo(target)
+            let ticks = System.Diagnostics.Stopwatch.GetTimestamp() - beforeTime
+            let bytes = GC.GetAllocatedBytesForCurrentThread() - beforeBytes
+            let receipt = expired |> List.map (fun e -> e.TimerId.Value, e.ExpirationTicks)
+            let expected =
+                deadlines |> List.indexed |> List.filter (fun (_, (deadline, cancelled)) -> deadline <= target && not cancelled)
+                |> List.sortBy (fun (_, (deadline, _)) -> deadline)
+                |> List.map (fun (i, (deadline, _)) -> sprintf "timer-%d" i, deadline)
+            Assert.True((receipt = expected), "Expired entries must match the stable literal deadline order")
+            Assert.Equal(target + 1L, wheel.CurrentTick)
+            let remain = deadlines |> List.filter (fun (deadline, _) -> deadline > target) |> List.length
+            Assert.Equal(remain, wheel.ActiveCount)
+            (ticks, bytes)
+
+        let median (items: int64 array) = let sorted = Array.sort items in sorted.[sorted.Length / 2]
+        let measure label start target deadlines =
+            sample start target deadlines true |> ignore
+            sample start target deadlines false |> ignore
+            let oldTimes, newTimes = ResizeArray<int64>(), ResizeArray<int64>()
+            let oldBytes, newBytes = ResizeArray<int64>(), ResizeArray<int64>()
+            let collect literal =
+                let t, b = sample start target deadlines literal
+                if literal then
+                    oldTimes.Add(t)
+                    oldBytes.Add(b)
+                else
+                    newTimes.Add(t)
+                    newBytes.Add(b)
+            for i in 0 .. 6 do
+                if i % 2 = 0 then
+                    collect true
+                    collect false
+                else
+                    collect false
+                    collect true
+            let ns t = float t * 1e9 / float System.Diagnostics.Stopwatch.Frequency
+            output.WriteLine(sprintf "advance-gap %s literal_ns=%.0f advance_ns=%.0f literal_bytes=%d advance_bytes=%d"
+                label (ns (median (oldTimes.ToArray()))) (ns (median (newTimes.ToArray())))
+                (median (oldBytes.ToArray())) (median (newBytes.ToArray())))
+
+        measure "empty" 10L 100009L []
+        measure "sparse-tail" 0L 200000L [(5L, false); (256L, false); (257L, true); (16384L, false)]
+        measure "dense" 0L 511L [for i in 1L .. 511L -> (i, false)]
+        measure "short" 0L 12L [(8L, false); (12L, false)]
+        measure "retained" 0L 511L [(5L, false); (1024L, false)]
