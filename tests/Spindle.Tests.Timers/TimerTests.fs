@@ -220,7 +220,7 @@ type AdvanceGapTests(output: Xunit.Abstractions.ITestOutputHelper) =
                 deadlines |> List.indexed |> List.filter (fun (_, (deadline, cancelled)) -> deadline <= target && not cancelled)
                 |> List.sortBy (fun (_, (deadline, _)) -> deadline)
                 |> List.map (fun (i, (deadline, _)) -> sprintf "timer-%d" i, deadline)
-            Assert.True(receipt = expected, "Expired entries must match the stable literal deadline order")
+            Assert.True((receipt = expected), "Expired entries must match the stable literal deadline order")
             Assert.Equal(target + 1L, wheel.CurrentTick)
             let remain = deadlines |> List.filter (fun (deadline, _) -> deadline > target) |> List.length
             Assert.Equal(remain, wheel.ActiveCount)
