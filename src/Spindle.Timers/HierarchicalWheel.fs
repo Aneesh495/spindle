@@ -111,9 +111,15 @@ type HierarchicalWheel(startTick: int64) =
     member this.AdvanceTo(targetTick: int64) : TimerEntry list =
         lock syncRoot (fun () ->
             let allExpired = ResizeArray<TimerEntry>()
-            while currentTick <= targetTick do
+            // With no buffered entries every remaining tick is observationally
+            // empty, including higher-level cascades; preserve the next-tick
+            // convention without allocating a list for every elapsed tick.
+            // Do not fast-forward beyond the representable tick domain.
+            while currentTick <= targetTick && (activeTimerCount > 0 || targetTick = Int64.MaxValue) do
                 let expired = this.Tick()
                 allExpired.AddRange(expired)
+            if currentTick <= targetTick && targetTick < Int64.MaxValue then
+                currentTick <- targetTick + 1L
             Seq.toList allExpired
         )
 
