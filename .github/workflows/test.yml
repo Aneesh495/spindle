@@ -63,6 +63,17 @@ jobs:
           if len(transcript) != 1 or transcript[0].get("outcome") != "Passed":
               raise SystemExit("Offline transcript acceptance did not execute successfully.")
           print("Offline transcript: 4096 ordered observations, first mismatch and missing/extra controls passed.")
+          gaps = [
+              result for report in results.glob("*.trx")
+              for result in ElementTree.parse(report).iterfind(".//{*}UnitTestResult")
+              if "Empty tail advancement matches literal ticks and measures work" in result.get("testName", "")
+          ]
+          if len(gaps) != 1 or gaps[0].get("outcome") != "Passed":
+              raise SystemExit("Timing wheel advance measurement did not execute successfully.")
+          output = "\n".join(node.text or "" for node in gaps[0].iterfind(".//{*}StdOut"))
+          if not all(f"advance-gap {shape}" in output for shape in ("empty", "sparse-tail", "dense", "short", "retained")):
+              raise SystemExit("Timing wheel advance measurements absent from the executed test.")
+          print(output)
           PY
 
   browser-workflow:
